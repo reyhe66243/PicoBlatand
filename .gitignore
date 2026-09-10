@@ -12,9 +12,10 @@ pico-sdk/
 *.swo
 *~
 
-# Compiled artifacts (keep release UF2 binaries in root)
+# Compiled artifacts
 *.elf
 *.bin
 *.hex
 *.dis
 *.map
+*.uf2

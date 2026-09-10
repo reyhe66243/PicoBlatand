@@ -10,7 +10,6 @@ When connected, the Linux kernel loads `btusb.ko`, initializes the `hci0` interf
 
 ## Project Structure
 
-* `PicoBlatand-v1.0.0.uf2`: Precompiled binary ready to flash.
 * `main.c`: Dual-core bridge logic connecting the CYW43439 controller and TinyUSB.
 * `bth_device.c` / `bth_device.h`: TinyUSB Bluetooth HCI device class driver (control, interrupt, and bulk endpoints).
 * `usb_descriptors.c` / `usb_descriptors.h`: Standard USB Class 0xE0:01:01 descriptors compatible with `btusb`.
@@ -76,7 +75,7 @@ The CYW43439 controller runs proprietary Cypress/Infineon ROM/patch firmware and
 
 ## Flashing Instructions
 
-1. Download `PicoBlatand-v1.0.0.uf2` from this repository.
+1. Download `PicoBlatand-v1.0.0.uf2` from the [Releases](https://github.com/reyhe66243/PicoBlatand/releases) page.
 2. Hold down the white **BOOTSEL** button on the Raspberry Pi Pico W.
 3. Plug the USB cable into your Linux PC while holding BOOTSEL, then release the button.
 4. A removable drive named `RPI-RP2` will appear.
