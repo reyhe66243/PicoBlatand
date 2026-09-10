@@ -1,0 +1,20 @@
+# Build directory
+build/
+cmake-build-*/
+
+# Pico SDK clone
+pico-sdk/
+
+# IDE and Editor files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Compiled artifacts (keep release UF2 binaries in root)
+*.elf
+*.bin
+*.hex
+*.dis
+*.map
