@@ -21,30 +21,6 @@ When connected, the Linux kernel loads `btusb.ko`, initializes the `hci0` interf
 
 ## Architecture and Implementation
 
-### Data Flow
-
-```text
-[ Bluetooth Device ]
-        ^
-        | (2.4 GHz RF)
-        v
-[ CYW43439 Chip (Bluetooth Controller Firmware) ]
-        ^
-        | (Shared SPI Bus @ ~33 MHz)
-        v
-[ RP2040 - Core 1: CYW43 Polling & FIFO Queues ]
-        ^
-        | (Critical Sections / Shared RAM)
-        v
-[ RP2040 - Core 0: TinyUSB Device Stack ]
-        ^
-        | (USB 2.0 Full-Speed @ 12 Mbps)
-        v
-[ Linux Host: btusb.ko -> hci0 Interface -> BlueZ ]
-```
-
-### RP2040 Dual-Core Workload Distribution
-
 * **Core 1 (Radio Controller):** Dedicated entirely to communicating with the Infineon/Cypress CYW43439 chip through the low-level `cyw43_driver`. Runs non-blocking polling, retrieves incoming HCI events and ACL data packets from the radio, and enqueues them into critical-section-guarded FIFO rings. It also writes outbound HCI commands and ACL packets to the radio.
 * **Core 0 (USB Controller):** Runs the TinyUSB device stack and the Bluetooth HCI class driver. Dispatches packets across USB endpoints:
   * **Endpoint 0 (Control):** Receives standard HCI commands sent by the host kernel (`HCI_COMMAND_PKT`).
