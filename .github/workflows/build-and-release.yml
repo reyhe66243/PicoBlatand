@@ -1,0 +1,109 @@
+name: Build & Release PicoBlatand
+
+on:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout PicoBlatand
+        uses: actions/checkout@v4
+
+      - name: Checkout Pico SDK
+        uses: actions/checkout@v4
+        with:
+          repository: raspberrypi/pico-sdk
+          path: pico-sdk
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Install toolchain and build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            cmake \
+            ninja-build \
+            python3 \
+            pkg-config \
+            libusb-1.0-0-dev \
+            gcc-arm-none-eabi \
+            libnewlib-arm-none-eabi \
+            libstdc++-arm-none-eabi-newlib
+
+      - name: Configure CMake (pico_w)
+        env:
+          PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
+        run: |
+          cmake -B build -G Ninja \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DPICO_BOARD=pico_w
+
+      - name: Build firmware
+        env:
+          PICO_SDK_PATH: ${{ github.workspace }}/pico-sdk
+        run: |
+          cmake --build build -j"$(nproc)"
+
+      - name: Package release assets
+        run: |
+          mkdir -p dist
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            UF2_NAME="PicoBlatand-${GITHUB_REF_NAME}.uf2"
+          else
+            UF2_NAME="PicoBlatand.uf2"
+          fi
+          cp build/PicoBlatand.uf2 "dist/${UF2_NAME}"
+          (cd dist && sha256sum "${UF2_NAME}" > SHA256SUMS.txt)
+          ls -lh dist
+
+      - name: Upload UF2 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: PicoBlatand-uf2
+          path: dist/*
+
+      - name: Create GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          NOTES_FILE="dist/RELEASE_NOTES.md"
+          if [[ -f CHANGELOG.md ]]; then
+            awk -v tag="$TAG" '
+              index($0, "## [" tag "]") == 1 { found=1; next }
+              found && index($0, "## [") == 1 { exit }
+              found { print }
+            ' CHANGELOG.md > "$NOTES_FILE"
+          fi
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" dist/PicoBlatand-*.uf2 dist/SHA256SUMS.txt --clobber
+            if [[ -s "$NOTES_FILE" ]]; then
+              gh release edit "$TAG" --notes-file "$NOTES_FILE"
+            fi
+          else
+            if [[ -s "$NOTES_FILE" ]]; then
+              gh release create "$TAG" dist/PicoBlatand-*.uf2 dist/SHA256SUMS.txt \
+                --title "PicoBlatand $TAG" \
+                --notes-file "$NOTES_FILE"
+            else
+              gh release create "$TAG" dist/PicoBlatand-*.uf2 dist/SHA256SUMS.txt \
+                --title "PicoBlatand $TAG" \
+                --generate-notes
+            fi
+          fi

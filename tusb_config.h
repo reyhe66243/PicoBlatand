@@ -22,9 +22,14 @@ extern "C" {
 
 #define CFG_TUD_ENDPOINT0_SIZE    64
 
-// Bluetooth HCI endpoints (64 bytes for both Event and Data endpoints)
+// Bluetooth HCI endpoints
+// 64-byte Event endpoint avoids fragmentation timeouts on large HCI events
+// (can be changed to 16 if a host requires strict USB 1.1/FS recommended size)
 #define CFG_TUD_BTH_EVENT_EPSIZE  64
 #define CFG_TUD_BTH_DATA_EPSIZE   64
+
+// Number of Isochronous (SCO) alternate settings on Interface 1 (Alt 0..5)
+#define CFG_TUD_BTH_ISO_ALT_COUNT 6
 
 #ifdef __cplusplus
 }

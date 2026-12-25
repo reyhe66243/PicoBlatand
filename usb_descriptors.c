@@ -19,7 +19,7 @@ static const tusb_desc_device_t desc_device = {
 
     .idVendor           = 0x2E8A, // Raspberry Pi
     .idProduct          = 0x000B, // Pico W Bluetooth Adapter
-    .bcdDevice          = 0x0100,
+    .bcdDevice          = 0x0200,
 
     .iManufacturer      = STRID_MANUFACTURER,
     .iProduct           = STRID_PRODUCT,
@@ -35,23 +35,46 @@ uint8_t const * tud_descriptor_device_cb(void) {
 //--------------------------------------------------------------------+
 // Configuration Descriptor
 //--------------------------------------------------------------------+
-#define CONFIG_TOTAL_LEN (9 + 9 + 7 + 7 + 7)
+// Interface 0 (Primary Controller): 1 interface + 3 endpoints = 30 bytes
+// Interface 1 (Isochronous SCO):    6 alternate settings * (9 + 2 * 7) = 138 bytes
+#define BT_SCO_ALT_DESC_LEN (9 + 7 + 7)
+#define CONFIG_TOTAL_LEN    (9 + (9 + 7 + 7 + 7) + (CFG_TUD_BTH_ISO_ALT_COUNT * BT_SCO_ALT_DESC_LEN))
+
+#define BT_SCO_ALT_DESCRIPTOR(_alt, _pkt_size) \
+    9, TUSB_DESC_INTERFACE, \
+    ITF_NUM_BT_SCO, \
+    (_alt), \
+    2, \
+    TUSB_CLASS_WIRELESS_CONTROLLER, \
+    0x01, \
+    0x01, \
+    0, \
+    7, TUSB_DESC_ENDPOINT, \
+    EPNUM_BT_SCO_OUT, \
+    TUSB_XFER_ISOCHRONOUS, \
+    U16_TO_U8S_LE(_pkt_size), \
+    1, \
+    7, TUSB_DESC_ENDPOINT, \
+    EPNUM_BT_SCO_IN, \
+    TUSB_XFER_ISOCHRONOUS, \
+    U16_TO_U8S_LE(_pkt_size), \
+    1
 
 static const uint8_t desc_configuration[] = {
     // Configuration Descriptor
     9, TUSB_DESC_CONFIGURATION,
     U16_TO_U8S_LE(CONFIG_TOTAL_LEN),
-    1, // 1 Interface (Primary Controller)
-    1, // Configuration value
-    0, // Configuration string index
-    0x80, // Bus powered
-    100,  // 200 mA max power
+    ITF_NUM_TOTAL, // 2 Interfaces (Primary HCI + Isochronous SCO)
+    1,             // Configuration value
+    0,             // Configuration string index
+    0x80,          // Bus powered
+    100,           // 200 mA max power
 
     // Interface 0: Bluetooth Primary Controller (HCI Commands, Events, ACL Data)
     9, TUSB_DESC_INTERFACE,
-    0, // bInterfaceNumber
-    0, // bAlternateSetting
-    3, // bNumEndpoints
+    ITF_NUM_BT_PRIMARY, // bInterfaceNumber
+    0,                  // bAlternateSetting
+    3,                  // bNumEndpoints
     TUSB_CLASS_WIRELESS_CONTROLLER,
     0x01,
     0x01,
@@ -69,15 +92,27 @@ static const uint8_t desc_configuration[] = {
     EPNUM_BT_ACL_OUT,
     TUSB_XFER_BULK,
     U16_TO_U8S_LE(CFG_TUD_BTH_DATA_EPSIZE),
-    1,
+    0,
 
     // Endpoint: HCI ACL Data IN (Bulk IN)
     7, TUSB_DESC_ENDPOINT,
     EPNUM_BT_ACL_IN,
     TUSB_XFER_BULK,
     U16_TO_U8S_LE(CFG_TUD_BTH_DATA_EPSIZE),
-    1
+    0,
+
+    // Interface 1: Bluetooth Isochronous (SCO) with standard Alt Settings 0..5
+    // Required by Bluetooth Core Spec Vol 4 Part B and Windows BTHUSB.SYS
+    BT_SCO_ALT_DESCRIPTOR(0, 0),  // Alt 0: Idle / zero bandwidth (no DPRAM used)
+    BT_SCO_ALT_DESCRIPTOR(1, 9),  // Alt 1: 1 x 8-bit voice channel
+    BT_SCO_ALT_DESCRIPTOR(2, 17), // Alt 2: 1 x 16-bit / 2 x 8-bit voice channel
+    BT_SCO_ALT_DESCRIPTOR(3, 25), // Alt 3: 3 x 8-bit voice channel
+    BT_SCO_ALT_DESCRIPTOR(4, 33), // Alt 4: 2 x 16-bit voice channel
+    BT_SCO_ALT_DESCRIPTOR(5, 49)  // Alt 5: 3 x 16-bit voice channel
 };
+
+_Static_assert(sizeof(desc_configuration) == CONFIG_TOTAL_LEN,
+               "Configuration descriptor size mismatch");
 
 uint8_t const * tud_descriptor_configuration_cb(uint8_t index) {
     (void) index;
